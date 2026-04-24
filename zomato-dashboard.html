@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zomato Data Warehouse Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ─── RESET & VARIABLES ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-void:       #070710;
+  --bg-deep:       #0c0c1a;
+  --bg-mid:        #111128;
+  --bg-card:       rgba(255,255,255,0.035);
+  --bg-card-hover: rgba(255,255,255,0.065);
+  --border:        rgba(255,255,255,0.07);
+  --border-glow:   rgba(239,68,68,0.4);
+  --red:           #ef4444;
+  --orange:        #f97316;
+  --amber:         #f59e0b;
+  --teal:          #14b8a6;
+  --violet:        #8b5cf6;
+  --blue:          #3b82f6;
+  --green:         #22c55e;
+  --pink:          #ec4899;
+  --text-primary:  #f0f0fa;
+  --text-secondary:#94939e;
+  --text-dim:      #4a4a60;
+  --font-display:  'Syne', sans-serif;
+  --font-body:     'DM Sans', sans-serif;
+  --radius-sm:     8px;
+  --radius-md:     14px;
+  --radius-lg:     22px;
+  --sidebar-w:     230px;
+  --glow-red:      0 0 40px rgba(239,68,68,0.15);
+  --glow-violet:   0 0 40px rgba(139,92,246,0.15);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg-void);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  overflow-x: hidden;
+}
+
+/* ─── NOISE TEXTURE OVERLAY ─────────────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.4;
+}
+
+/* ─── SCROLLBAR ─────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ─── SIDEBAR ───────────────────────────────────────────────────── */
+.sidebar {
+  width: var(--sidebar-w);
+  min-height: 100vh;
+  background: var(--bg-deep);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+  padding: 28px 0;
+}
+
+.sidebar-logo {
+  padding: 0 22px 28px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.logo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--red), var(--orange));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  box-shadow: 0 0 20px rgba(239,68,68,0.35);
+}
+.logo-text { font-family: var(--font-display); font-size: 15px; font-weight: 700; line-height: 1.2; }
+.logo-sub { font-size: 10px; color: var(--text-dim); letter-spacing: 0.06em; text-transform: uppercase; }
+
+.nav-section-label {
+  padding: 4px 22px 6px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 22px;
+  cursor: pointer;
+  border-radius: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+  position: relative;
+  border: none;
+  background: none;
+  width: 100%;
+  text-align: left;
+  text-decoration: none;
+}
+.nav-item:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+.nav-item.active {
+  color: var(--text-primary);
+  background: rgba(239,68,68,0.1);
+  font-weight: 500;
+}
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--red), var(--orange));
+  border-radius: 0 2px 2px 0;
+}
+.nav-icon { font-size: 15px; opacity: 0.9; }
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 18px 22px;
+  border-top: 1px solid var(--border);
+}
+.db-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.pulse-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse-anim 2s ease-in-out infinite;
+}
+@keyframes pulse-anim {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.5); }
+  50% { box-shadow: 0 0 0 5px rgba(34,197,94,0); }
+}
+
+/* ─── MAIN ──────────────────────────────────────────────────────── */
+.main {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── HEADER BAR ────────────────────────────────────────────────── */
+.topbar {
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(12px);
+}
+.topbar-title { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.topbar-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.chip {
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.chip:hover { border-color: rgba(239,68,68,0.3); color: var(--text-primary); }
+.chip.active { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); color: var(--red); }
+
+/* ─── CONTENT ───────────────────────────────────────────────────── */
+.content {
+  padding: 32px 36px 60px;
+  flex: 1;
+}
+
+/* ─── SECTION TITLES ────────────────────────────────────────────── */
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  margin-top: 48px;
+}
+.section-label:first-child { margin-top: 0; }
+.section-label-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+.section-sub { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+.divider-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  margin-left: 12px;
+}
+
+/* ─── GLASS CARD ────────────────────────────────────────────────── */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition: all 0.25s;
+  position: relative;
+  overflow: hidden;
+}
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%);
+  pointer-events: none;
+  border-radius: inherit;
+}
+.card:hover {
+  background: var(--bg-card-hover);
+  border-color: rgba(255,255,255,0.12);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+
+/* ─── KPI GRID ──────────────────────────────────────────────────── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 6px;
+}
+.kpi-card {
+  padding: 22px 22px 18px;
+  cursor: default;
+}
+.kpi-card:hover { transform: translateY(-3px); }
+.kpi-accent {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+}
+.kpi-icon-wrap {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 19px;
+  margin-bottom: 14px;
+}
+.kpi-label { font-size: 11px; color: var(--text-secondary); font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px; }
+.kpi-value { font-family: var(--font-display); font-size: 28px; font-weight: 800; line-height: 1; margin-bottom: 8px; }
+.kpi-delta {
+  font-size: 11px;
+  display: flex; align-items: center; gap: 4px;
+}
+.delta-up { color: var(--green); }
+.delta-dn { color: var(--red); }
+
+/* ─── PIPELINE FLOW ─────────────────────────────────────────────── */
+.pipeline-container {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px 0;
+  overflow-x: auto;
+}
+.pipeline-step {
+  flex: 1;
+  min-width: 160px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 24px 18px 20px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.25s;
+  text-align: center;
+  margin: 0 2px;
+}
+.pipeline-step:hover {
+  background: var(--bg-card-hover);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+}
+.pipeline-step.active-step {
+  border-color: rgba(239,68,68,0.4);
+  background: rgba(239,68,68,0.06);
+}
+.pipeline-step-icon {
+  width: 50px; height: 50px;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  margin: 0 auto 14px;
+}
+.pipeline-step-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.pipeline-step-desc { font-size: 10px; color: var(--text-secondary); line-height: 1.5; }
+
+.pipeline-arrow {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-size: 20px;
+  z-index: 2;
+}
+
+/* Pipeline Tooltip */
+.pipeline-step .tooltip-box {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-mid);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 10;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+.pipeline-step:hover .tooltip-box { opacity: 1; }
+.tooltip-box::after {
+  content: '';
+  position: absolute;
+  top: 100%; left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: rgba(255,255,255,0.12);
+}
+
+/* ─── DATA SOURCES GRID ─────────────────────────────────────────── */
+.sources-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+.source-card {
+  padding: 20px 16px;
+  text-align: center;
+  cursor: default;
+}
+.source-icon { font-size: 26px; margin-bottom: 10px; display: block; }
+.source-name { font-family: var(--font-display); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.source-detail { font-size: 10px; color: var(--text-secondary); line-height: 1.5; }
+.source-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ─── ETL CARDS ─────────────────────────────────────────────────── */
+.etl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.etl-card {
+  padding: 28px 24px;
+  text-align: center;
+}
+.etl-number {
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: 800;
+  opacity: 0.12;
+  position: absolute;
+  top: 14px; right: 18px;
+  line-height: 1;
+}
+.etl-icon { font-size: 32px; margin-bottom: 14px; display: block; }
+.etl-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+.etl-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.65; }
+.etl-items { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.etl-tag {
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 500;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+/* ─── STAR SCHEMA ───────────────────────────────────────────────── */
+.star-wrapper {
+  position: relative;
+  width: 100%;
+  height: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* SVG lines drawn behind everything */
+.star-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.star-center {
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: 156px; height: 156px;
+  background: linear-gradient(135deg, rgba(239,68,68,0.25), rgba(249,115,22,0.2));
+  border: 2px solid rgba(239,68,68,0.45);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  transition: all 0.25s;
+  box-shadow: 0 0 50px rgba(239,68,68,0.15);
+  text-align: center;
+  padding: 10px;
+}
+.star-center:hover { box-shadow: 0 0 70px rgba(239,68,68,0.3); transform: translate(-50%, -50%) scale(1.04); }
+.star-center-icon { font-size: 28px; margin-bottom: 6px; }
+.star-center-label { font-size: 9px; color: rgba(249,115,22,0.9); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.star-center-title { font-family: var(--font-display); font-size: 14px; font-weight: 800; color: #fff; }
+.star-center-sub { font-size: 10px; color: var(--text-secondary); margin-top: 3px; }
+
+.star-dim {
+  position: absolute;
+  z-index: 2;
+  width: 126px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 12px;
+  text-align: center;
+  cursor: default;
+  transition: all 0.25s;
+}
+.star-dim:hover {
+  background: var(--bg-card-hover);
+  border-color: rgba(255,255,255,0.15);
+  transform: scale(1.06);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+}
+.star-dim-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+.star-dim-title { font-family: var(--font-display); font-size: 11px; font-weight: 700; margin-bottom: 3px; }
+.star-dim-sub { font-size: 9px; color: var(--text-dim); }
+.star-dim-fields { margin-top: 8px; }
+.star-field { font-size: 9px; color: var(--text-secondary); padding: 2px 0; border-top: 1px solid rgba(255,255,255,0.04); text-align: left; }
+
+/* Dim positions */
+.star-dim.pos-top    { top: 28px;  left: 50%; transform: translateX(-50%); }
+.star-dim.pos-right  { right: 28px; top: 50%; transform: translateY(-50%); }
+.star-dim.pos-bottom { bottom: 28px; left: 50%; transform: translateX(-50%); }
+.star-dim.pos-left   { left: 28px; top: 50%; transform: translateY(-50%); }
+
+.star-dim.pos-top:hover    { transform: translateX(-50%) scale(1.06); }
+.star-dim.pos-right:hover  { transform: translateY(-50%) scale(1.06); }
+.star-dim.pos-bottom:hover { transform: translateX(-50%) scale(1.06); }
+.star-dim.pos-left:hover   { transform: translateY(-50%) scale(1.06); }
+
+/* ─── MINING GRID ───────────────────────────────────────────────── */
+.mining-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.mining-card { padding: 24px 22px; }
+.mining-card-icon {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  margin-bottom: 14px;
+}
+.mining-card-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.mining-card-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.65; margin-bottom: 14px; }
+.mining-stat {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(255,255,255,0.05);
+}
+.mining-stat-label { color: var(--text-dim); }
+.mining-stat-val { font-weight: 600; color: var(--text-primary); }
+
+/* Progress bar */
+.progress-bar-wrap {
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.progress-row { display: flex; align-items: center; gap: 8px; font-size: 10px; }
+.progress-label { width: 90px; color: var(--text-secondary); flex-shrink: 0; }
+.progress-track {
+  flex: 1;
+  height: 5px;
+  background: rgba(255,255,255,0.07);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.8s cubic-bezier(0.25,1,0.5,1);
+}
+.progress-pct { width: 28px; text-align: right; color: var(--text-secondary); }
+
+/* ─── INSIGHTS GRID ─────────────────────────────────────────────── */
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+.insight-card { padding: 26px 24px; cursor: pointer; }
+.insight-card:hover { transform: translateY(-4px); }
+.insight-header { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+.insight-icon {
+  width: 48px; height: 48px;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.insight-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.insight-subtitle { font-size: 11px; color: var(--text-secondary); }
+.insight-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.65; margin-bottom: 16px; }
+.insight-metrics { display: flex; gap: 20px; flex-wrap: wrap; }
+.insight-metric { }
+.insight-metric-val { font-family: var(--font-display); font-size: 20px; font-weight: 800; }
+.insight-metric-label { font-size: 10px; color: var(--text-dim); margin-top: 1px; }
+.insight-tag {
+  position: absolute;
+  top: 18px; right: 18px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border: 1px solid;
+}
+
+/* ─── ANIMATIONS ────────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes rotate-slow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-6px); }
+}
+
+.fade-in-1 { animation: fadeInUp 0.5s ease both; }
+.fade-in-2 { animation: fadeInUp 0.5s 0.08s ease both; }
+.fade-in-3 { animation: fadeInUp 0.5s 0.16s ease both; }
+.fade-in-4 { animation: fadeInUp 0.5s 0.24s ease both; }
+.fade-in-5 { animation: fadeInUp 0.5s 0.32s ease both; }
+
+/* ─── COLOR UTILITIES ───────────────────────────────────────────── */
+.c-red    { color: var(--red); }
+.c-orange { color: var(--orange); }
+.c-teal   { color: var(--teal); }
+.c-violet { color: var(--violet); }
+.c-blue   { color: var(--blue); }
+.c-green  { color: var(--green); }
+.c-amber  { color: var(--amber); }
+.c-pink   { color: var(--pink); }
+
+.bg-red    { background: rgba(239,68,68,0.14);  }
+.bg-orange { background: rgba(249,115,22,0.14); }
+.bg-teal   { background: rgba(20,184,166,0.14); }
+.bg-violet { background: rgba(139,92,246,0.14); }
+.bg-blue   { background: rgba(59,130,246,0.14); }
+.bg-green  { background: rgba(34,197,94,0.14);  }
+.bg-amber  { background: rgba(245,158,11,0.14); }
+.bg-pink   { background: rgba(236,72,153,0.14); }
+
+.grad-red    { background: linear-gradient(135deg, var(--red), var(--orange)); }
+.grad-teal   { background: linear-gradient(135deg, var(--teal), var(--blue)); }
+.grad-violet { background: linear-gradient(135deg, var(--violet), var(--pink)); }
+.grad-amber  { background: linear-gradient(135deg, var(--amber), var(--orange)); }
+.grad-green  { background: linear-gradient(135deg, var(--green), var(--teal)); }
+
+/* ─── RESPONSIVE ─────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  :root { --sidebar-w: 60px; }
+  .logo-text, .logo-sub, .nav-item span, .nav-section-label, .sidebar-footer .db-badge span:not(.pulse-dot) { display: none; }
+  .nav-item { justify-content: center; padding: 12px; }
+  .sidebar-logo { padding: 12px; text-align: center; }
+  .logo-badge { flex-direction: column; gap: 0; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .sources-grid { grid-template-columns: repeat(3, 1fr); }
+  .mining-grid { grid-template-columns: 1fr 1fr; }
+  .insights-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .main { margin-left: 0; }
+  .sidebar { display: none; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .etl-grid { grid-template-columns: 1fr; }
+  .mining-grid { grid-template-columns: 1fr; }
+  .insights-grid { grid-template-columns: 1fr; }
+  .sources-grid { grid-template-columns: repeat(2, 1fr); }
+  .content { padding: 20px 18px 50px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ SIDEBAR ═══════════════════════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-badge">
+      <div class="logo-icon">🍽️</div>
+      <div>
+        <div class="logo-text">ZomatoBI</div>
+        <div class="logo-sub">Data Intelligence</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-section-label">Analytics</div>
+  <a class="nav-item active" href="#overview">
+    <span class="nav-icon">⊞</span>
+    <span>Overview</span>
+  </a>
+  <a class="nav-item" href="#pipeline">
+    <span class="nav-icon">⇒</span>
+    <span>DW Pipeline</span>
+  </a>
+  <a class="nav-item" href="#sources">
+    <span class="nav-icon">◈</span>
+    <span>Data Sources</span>
+  </a>
+  <a class="nav-item" href="#etl">
+    <span class="nav-icon">⚙</span>
+    <span>ETL Process</span>
+  </a>
+
+  <div class="nav-section-label" style="margin-top:8px">Schema</div>
+  <a class="nav-item" href="#schema">
+    <span class="nav-icon">✦</span>
+    <span>Star Schema</span>
+  </a>
+
+  <div class="nav-section-label" style="margin-top:8px">Mining</div>
+  <a class="nav-item" href="#mining">
+    <span class="nav-icon">⛏</span>
+    <span>Data Mining</span>
+  </a>
+  <a class="nav-item" href="#insights">
+    <span class="nav-icon">◎</span>
+    <span>Insights</span>
+  </a>
+
+  <div class="sidebar-footer">
+    <div class="db-badge">
+      <span class="pulse-dot"></span>
+      <span>Warehouse Live</span>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════ MAIN ════════════════════════════════════ -->
+<main class="main">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div>
+      <div class="topbar-title">🍽️ Zomato Data Warehouse Dashboard</div>
+      <div class="topbar-sub">Data Warehousing &amp; Data Mining Visualization · Case Study</div>
+    </div>
+    <div class="topbar-right">
+      <span class="chip">All Cities</span>
+      <span class="chip">↻ Refresh</span>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <!-- ═══════════ 1. OVERVIEW KPIs ══════════════════════════════ -->
+    <div class="section-label" id="overview">
+      <div class="section-label-icon bg-red" style="color:var(--red)">⊞</div>
+      <div>
+        <div class="section-title">Executive Overview</div>
+        <div class="section-sub">Real-time KPIs from the data warehouse</div>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card kpi-card fade-in-1">
+        <div class="kpi-accent" style="background:linear-gradient(90deg,var(--red),var(--orange))"></div>
+        <div class="kpi-icon-wrap bg-red">📦</div>
+        <div class="kpi-label">Total Orders</div>
+        <div class="kpi-value c-red">2,41,847</div>
+        <div class="kpi-delta delta-up">▲ 12.4% vs last month</div>
+      </div>
+      <div class="card kpi-card fade-in-2">
+        <div class="kpi-accent" style="background:linear-gradient(90deg,var(--blue),var(--teal))"></div>
+        <div class="kpi-icon-wrap bg-blue">💰</div>
+        <div class="kpi-label">Revenue</div>
+        <div class="kpi-value c-blue">₹48.7Cr</div>
+        <div class="kpi-delta delta-up">▲ 8.9% vs last month</div>
+      </div>
+      <div class="card kpi-card fade-in-3">
+        <div class="kpi-accent" style="background:linear-gradient(90deg,var(--green),var(--teal))"></div>
+        <div class="kpi-icon-wrap bg-green">⏱</div>
+        <div class="kpi-label">Avg Delivery Time</div>
+        <div class="kpi-value c-green">34.2m</div>
+        <div class="kpi-delta delta-up">▼ 6.1% faster</div>
+      </div>
+      <div class="card kpi-card fade-in-4">
+        <div class="kpi-accent" style="background:linear-gradient(90deg,var(--violet),var(--pink))"></div>
+        <div class="kpi-icon-wrap bg-violet">👤</div>
+        <div class="kpi-label">Active Users</div>
+        <div class="kpi-value" style="color:var(--violet)">87,430</div>
+        <div class="kpi-delta delta-up">▲ 21.3% growth</div>
+      </div>
+    </div>
+
+    <!-- ═══════════ 2. DATA PIPELINE ══════════════════════════════ -->
+    <div class="section-label" id="pipeline" style="margin-top:52px">
+      <div class="section-label-icon bg-orange" style="color:var(--orange)">⇒</div>
+      <div>
+        <div class="section-title">Data Warehouse Pipeline</div>
+        <div class="section-sub">End-to-end flow from raw sources to actionable insights</div>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="pipeline-container">
+      <!-- Step 1 -->
+      <div class="pipeline-step active-step fade-in-1">
+        <div class="pipeline-step-icon bg-red">🗄️</div>
+        <div class="pipeline-step-title c-red">Data Sources</div>
+        <div class="pipeline-step-desc">5 operational systems feeding raw data via CDC, API, and batch</div>
+        <div class="tooltip-box">PostgreSQL · MongoDB · MySQL · Kafka · Razorpay</div>
+      </div>
+      <div class="pipeline-arrow">→</div>
+
+      <!-- Step 2 -->
+      <div class="pipeline-step fade-in-2">
+        <div class="pipeline-step-icon bg-orange">⚙️</div>
+        <div class="pipeline-step-title c-orange">ETL Process</div>
+        <div class="pipeline-step-desc">Extract, cleanse, deduplicate, enrich, and load every 15 min</div>
+        <div class="tooltip-box">Apache Spark · Airflow DAG · AWS S3 Staging</div>
+      </div>
+      <div class="pipeline-arrow">→</div>
+
+      <!-- Step 3 -->
+      <div class="pipeline-step fade-in-3">
+        <div class="pipeline-step-icon bg-amber">🏛️</div>
+        <div class="pipeline-step-title c-amber">Data Warehouse</div>
+        <div class="pipeline-step-desc">Amazon Redshift star schema — 2.4M records, 99.9% SLA</div>
+        <div class="tooltip-box">Redshift · Star Schema · SCD Type 2 · Materialized Views</div>
+      </div>
+      <div class="pipeline-arrow">→</div>
+
+      <!-- Step 4 -->
+      <div class="pipeline-step fade-in-4">
+        <div class="pipeline-step-icon bg-violet">⛏️</div>
+        <div class="pipeline-step-title" style="color:var(--violet)">Data Mining</div>
+        <div class="pipeline-step-desc">ML models: clustering, classification, recommendations, rules</div>
+        <div class="tooltip-box">K-Means · XGBoost · Apriori · Collaborative Filtering</div>
+      </div>
+      <div class="pipeline-arrow">→</div>
+
+      <!-- Step 5 -->
+      <div class="pipeline-step fade-in-5">
+        <div class="pipeline-step-icon bg-green">💡</div>
+        <div class="pipeline-step-title c-green">Insights</div>
+        <div class="pipeline-step-desc">Business intelligence dashboards, alerts, and recommendations</div>
+        <div class="tooltip-box">Tableau · QuickSight · REST API · Slack Alerts</div>
+      </div>
+    </div>
+
+    <!-- ═══════════ 3. DATA SOURCES ════════════════════════════════ -->
+    <div class="section-label" id="sources">
+      <div class="section-label-icon bg-teal" style="color:var(--teal)">◈</div>
+      <div>
+        <div class="section-title">Data Sources</div>
+        <div class="section-sub">Five operational systems feeding the warehouse</div>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="sources-grid">
+      <div class="card source-card fade-in-1">
+        <span class="source-icon">👥</span>
+        <div class="source-name">Users DB</div>
+        <div class="source-detail">87K active users<br>Age, city, preferences<br>Signup history</div>
+        <span class="source-badge" style="background:rgba(59,130,246,0.15);color:var(--blue);border:1px solid rgba(59,130,246,0.25)">PostgreSQL · CDC</span>
+      </div>
+      <div class="card source-card fade-in-2">
+        <span class="source-icon">📦</span>
+        <div class="source-name">Orders DB</div>
+        <div class="source-detail">241K+ orders/month<br>Amount, items, time<br>Status & tracking</div>
+        <span class="source-badge" style="background:rgba(239,68,68,0.15);color:var(--red);border:1px solid rgba(239,68,68,0.25)">MongoDB · Stream</span>
+      </div>
+      <div class="card source-card fade-in-3">
+        <span class="source-icon">🍽️</span>
+        <div class="source-name">Restaurants</div>
+        <div class="source-detail">12K restaurants<br>Cuisine, rating, menu<br>Location & hours</div>
+        <span class="source-badge" style="background:rgba(249,115,22,0.15);color:var(--orange);border:1px solid rgba(249,115,22,0.25)">MySQL · Daily Batch</span>
+      </div>
+      <div class="card source-card fade-in-4">
+        <span class="source-icon">🛵</span>
+        <div class="source-name">Delivery Logs</div>
+        <div class="source-detail">4K agents<br>Route, time, GPS<br>Agent performance</div>
+        <span class="source-badge" style="background:rgba(20,184,166,0.15);color:var(--teal);border:1px solid rgba(20,184,166,0.25)">Kafka · Real-time</span>
+      </div>
+      <div class="card source-card fade-in-5">
+        <span class="source-icon">💳</span>
+        <div class="source-name">Payments</div>
+        <div class="source-detail">UPI, Card, COD<br>Refunds, coupons<br>Settlement data</div>
+        <span class="source-badge" style="background:rgba(139,92,246,0.15);color:var(--violet);border:1px solid rgba(139,92,246,0.25)">Razorpay · Webhook</span>
+      </div>
+    </div>
+
+    <!-- ═══════════ 4. ETL PROCESS ══════════════════════════════════ -->
+    <div class="section-label" id="etl">
+      <div class="section-label-icon bg-amber" style="color:var(--amber)">⚙</div>
+      <div>
+        <div class="section-title">ETL Process</div>
+        <div class="section-sub">Three-phase transformation pipeline running every 15 minutes</div>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="etl-grid">
+      <div class="card etl-card fade-in-1">
+        <div class="etl-number c-red" style="opacity:0.1">01</div>
+        <span class="etl-icon">📤</span>
+        <div class="etl-title">Extract</div>
+        <div class="etl-desc">Pull raw data from all 5 source systems using full and incremental loads. CDC from PostgreSQL captures every change event in real time.</div>
+        <div class="etl-items">
+          <span class="etl-tag">Full Load</span>
+          <span class="etl-tag">Incremental</span>
+          <span class="etl-tag">CDC</span>
+          <span class="etl-tag">S3 Staging</span>
+          <span class="etl-tag">Schema Validation</span>
+        </div>
+      </div>
+      <div class="card etl-card fade-in-2">
+        <div class="etl-number" style="opacity:0.08;color:var(--orange)">02</div>
+        <span class="etl-icon">🔄</span>
+        <div class="etl-title">Transform</div>
+        <div class="etl-desc">Cleanse nulls, remove duplicates using MD5 checksums, standardize formats, enrich with geocoding, and compute derived metrics like delivery time.</div>
+        <div class="etl-items">
+          <span class="etl-tag">Null Handling</span>
+          <span class="etl-tag">Deduplication</span>
+          <span class="etl-tag">Normalization</span>
+          <span class="etl-tag">Enrichment</span>
+          <span class="etl-tag">Aggregation</span>
+        </div>
+      </div>
+      <div class="card etl-card fade-in-3">
+        <div class="etl-number" style="opacity:0.08;color:var(--teal)">03</div>
+        <span class="etl-icon">📥</span>
+        <div class="etl-title">Load</div>
+        <div class="etl-desc">Upsert transformed records into Amazon Redshift. Update SCD Type 2 dimensions, refresh materialized views, and trigger BI layer notifications.</div>
+        <div class="etl-items">
+          <span class="etl-tag">Redshift Upsert</span>
+          <span class="etl-tag">SCD Type 2</span>
+          <span class="etl-tag">Partitioning</span>
+          <span class="etl-tag">Index Rebuild</span>
+          <span class="etl-tag">Airflow DAG</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ 5. STAR SCHEMA ═══════════════════════════════════ -->
+    <div class="section-label" id="schema">
+      <div class="section-label-icon" style="background:rgba(245,158,11,0.14);color:var(--amber)">✦</div>
+      <div>
+        <div class="section-title">Star Schema</div>
+        <div class="section-sub">FACT_ORDERS at the centre, surrounded by 4 dimension tables</div>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:visible">
+      <div class="star-wrapper">
+
+        <!-- SVG Lines -->
+        <svg class="star-svg" id="starSvg" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrowhead" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="rgba(255,255,255,0.2)" />
+            </marker>
+          </defs>
+          <!-- Lines are drawn by JS below -->
+        </svg>
+
+        <!-- Center Fact Table -->
+        <div class="star-center" id="fact-center">
+          <div class="star-center-icon">📦</div>
+          <div class="star-center-label">Fact Table</div>
+          <div class="star-center-title">FACT_ORDERS</div>
+          <div class="star-center-sub">241K rows/month</div>
+        </div>
+
+        <!-- Dimension: TOP -->
+        <div class="star-dim pos-top" id="dim-time">
+          <span class="star-dim-icon">📅</span>
+          <div class="star-dim-title">DIM_TIME</div>
+          <div class="star-dim-sub">Date hierarchy</div>
+          <div class="star-dim-fields">
+            <div class="star-field">🔑 time_key (PK)</div>
+            <div class="star-field">date, day, week</div>
+            <div class="star-field">month, quarter, year</div>
+            <div class="star-field">is_weekend, holiday</div>
+          </div>
+        </div>
+
+        <!-- Dimension: RIGHT -->
+        <div class="star-dim pos-right" id="dim-rest">
+          <span class="star-dim-icon">🍽️</span>
+          <div class="star-dim-title">DIM_RESTAURANT</div>
+          <div class="star-dim-sub">12K restaurants</div>
+          <div class="star-dim-fields">
+            <div class="star-field">🔑 restaurant_key</div>
+            <div class="star-field">name, cuisine_type</div>
+            <div class="star-field">city, latitude, lng</div>
+            <div class="star-field">rating, price_band</div>
+          </div>
+        </div>
+
+        <!-- Dimension: BOTTOM -->
+        <div class="star-dim pos-bottom" id="dim-del">
+          <span class="star-dim-icon">🛵</span>
+          <div class="star-dim-title">DIM_DELIVERY</div>
+          <div class="star-dim-sub">4K agents</div>
+          <div class="star-dim-fields">
+            <div class="star-field">🔑 delivery_key</div>
+            <div class="star-field">agent_id, zone</div>
+            <div class="star-field">vehicle_type</div>
+            <div class="star-field">avg_rating, trips</div>
+          </div>
+        </div>
+
+        <!-- Dimension: LEFT -->
+        <div class="star-dim pos-left" id="dim-user">
+          <span class="star-dim-icon">👤</span>
+          <div class="star-dim-title">DIM_USER</div>
+          <div class="star-dim-sub">87K users</div>
+          <div class="star-dim-fields">
+            <div class="star-field">🔑 user_key (PK)</div>
+            <div class="star-field">age, gender, city</div>
+            <div class="star-field">cuisine_pref, tier</div>
+            <div class="star-field">signup_date, ltv</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Fact Table Fields -->
+      <div style="border-top:1px solid var(--border);padding:20px 28px">
+        <div style="font-size:11px;color:var(--text-dim);font-weight:600;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:12px">FACT_ORDERS — Measures &amp; Foreign Keys</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:11px">
+            <div style="color:var(--orange);font-weight:600;margin-bottom:3px">FK Keys</div>
+            <div style="color:var(--text-secondary)">user_key<br>restaurant_key<br>time_key<br>delivery_key</div>
+          </div>
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:11px">
+            <div style="color:var(--teal);font-weight:600;margin-bottom:3px">Amounts</div>
+            <div style="color:var(--text-secondary)">order_total<br>discount_amt<br>delivery_fee<br>tax_amount</div>
+          </div>
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:11px">
+            <div style="color:var(--blue);font-weight:600;margin-bottom:3px">Time Metrics</div>
+            <div style="color:var(--text-secondary)">order_time<br>prep_duration<br>delivery_time<br>total_time</div>
+          </div>
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:11px">
+            <div style="color:var(--violet);font-weight:600;margin-bottom:3px">Flags</div>
+            <div style="color:var(--text-secondary)">status, coupon<br>payment_method<br>is_cancelled<br>rating_given</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ 6. DATA MINING ══════════════════════════════════ -->
+    <div class="section-label" id="mining">
+      <div class="section-label-icon bg-violet" style="color:var(--violet)">⛏</div>
+      <div>
+        <div class="section-title">Data Mining Techniques</div>
+        <div class="section-sub">Five ML methods applied to the Zomato data warehouse</div>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="mining-grid">
+      <!-- Clustering -->
+      <div class="card mining-card fade-in-1">
+        <div class="mining-card-icon bg-blue">🔵</div>
+        <div class="mining-card-title">Clustering</div>
+        <div class="mining-card-desc">K-Means (k=4) on RFM features segments 87K users into behavioral cohorts. Identifies Premium Loyalists, Weekend Warriors, Occasional Users, and Price-Sensitive groups.</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-row"><span class="progress-label">Premium Loyalists</span><div class="progress-track"><div class="progress-fill" style="width:28%;background:var(--red)"></div></div><span class="progress-pct">28%</span></div>
+          <div class="progress-row"><span class="progress-label">Weekend Warriors</span><div class="progress-track"><div class="progress-fill" style="width:35%;background:var(--blue)"></div></div><span class="progress-pct">35%</span></div>
+          <div class="progress-row"><span class="progress-label">Occasional Users</span><div class="progress-track"><div class="progress-fill" style="width:22%;background:var(--green)"></div></div><span class="progress-pct">22%</span></div>
+          <div class="progress-row"><span class="progress-label">Price Sensitive</span><div class="progress-track"><div class="progress-fill" style="width:15%;background:var(--amber)"></div></div><span class="progress-pct">15%</span></div>
+        </div>
+        <div class="mining-stat"><span class="mining-stat-label">Algorithm</span><span class="mining-stat-val">K-Means (k=4)</span></div>
+        <div class="mining-stat"><span class="mining-stat-label">Silhouette Score</span><span class="mining-stat-val c-green">0.74</span></div>
+      </div>
+
+      <!-- Classification -->
+      <div class="card mining-card fade-in-2">
+        <div class="mining-card-icon bg-orange">🌳</div>
+        <div class="mining-card-title">Classification</div>
+        <div class="mining-card-desc">Random Forest and XGBoost predict order cancellation probability and identify high-value users. Feature importance highlights delivery time as the top cancellation predictor.</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-row"><span class="progress-label">Accuracy</span><div class="progress-track"><div class="progress-fill" style="width:89%;background:linear-gradient(90deg,var(--green),var(--teal))"></div></div><span class="progress-pct c-green">89%</span></div>
+          <div class="progress-row"><span class="progress-label">Precision</span><div class="progress-track"><div class="progress-fill" style="width:84%;background:linear-gradient(90deg,var(--blue),var(--teal))"></div></div><span class="progress-pct c-blue">84%</span></div>
+          <div class="progress-row"><span class="progress-label">Recall</span><div class="progress-track"><div class="progress-fill" style="width:81%;background:linear-gradient(90deg,var(--violet),var(--pink))"></div></div><span class="progress-pct" style="color:var(--violet)">81%</span></div>
+          <div class="progress-row"><span class="progress-label">F1-Score</span><div class="progress-track"><div class="progress-fill" style="width:86%;background:var(--amber)"></div></div><span class="progress-pct c-amber">86%</span></div>
+        </div>
+        <div class="mining-stat"><span class="mining-stat-label">Algorithm</span><span class="mining-stat-val">XGBoost · RF</span></div>
+      </div>
+
+      <!-- Recommendation -->
+      <div class="card mining-card fade-in-3">
+        <div class="mining-card-icon bg-teal">🤝</div>
+        <div class="mining-card-title">Recommendation System</div>
+        <div class="mining-card-desc">Hybrid collaborative + content-based filtering analyses 90-day order history, cuisine affinity, price band, and time-of-day to rank restaurants and dishes for each user.</div>
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:7px">
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:11px">
+            <div style="color:var(--teal);font-weight:600;margin-bottom:2px">🍛 If Biryani → Also suggests:</div>
+            <div style="color:var(--text-secondary)">Raita · Gulab Jamun · Lassi</div>
+          </div>
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:11px">
+            <div style="color:var(--orange);font-weight:600;margin-bottom:2px">🍕 If Pizza → Also suggests:</div>
+            <div style="color:var(--text-secondary)">Garlic Bread · Coke · Tiramisu</div>
+          </div>
+        </div>
+        <div class="mining-stat"><span class="mining-stat-label">CTR Improvement</span><span class="mining-stat-val c-green">+34%</span></div>
+      </div>
+
+      <!-- Association Rules -->
+      <div class="card mining-card fade-in-4">
+        <div class="mining-card-icon bg-amber">🔗</div>
+        <div class="mining-card-title">Association Rules</div>
+        <div class="mining-card-desc">Apriori algorithm discovers frequently bought-together item combinations from 2.4M transactions. Rules drive bundle promotions and menu cross-selling in the app.</div>
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:11px">
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:7px;padding:8px 10px">
+            <span style="color:var(--amber)">Biryani + Raita</span><span style="color:var(--text-dim)"> → </span><span style="color:var(--orange)">Gulab Jamun</span><span style="float:right;color:var(--green)">conf 78%</span>
+          </div>
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:7px;padding:8px 10px">
+            <span style="color:var(--amber)">Pizza + Coke</span><span style="color:var(--text-dim)"> → </span><span style="color:var(--orange)">Garlic Bread</span><span style="float:right;color:var(--green)">conf 71%</span>
+          </div>
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:7px;padding:8px 10px">
+            <span style="color:var(--amber)">Idli + Sambar</span><span style="color:var(--text-dim)"> → </span><span style="color:var(--orange)">Filter Coffee</span><span style="float:right;color:var(--green)">conf 82%</span>
+          </div>
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:7px;padding:8px 10px">
+            <span style="color:var(--amber)">Butter Chicken</span><span style="color:var(--text-dim)"> → </span><span style="color:var(--orange)">Naan + Lassi</span><span style="float:right;color:var(--green)">conf 65%</span>
+          </div>
+        </div>
+        <div class="mining-stat"><span class="mining-stat-label">Min Support</span><span class="mining-stat-val">0.05</span></div>
+      </div>
+
+      <!-- Prediction -->
+      <div class="card mining-card fade-in-5" style="grid-column: span 2;">
+        <div class="mining-card-icon bg-pink">📈</div>
+        <div class="mining-card-title">Prediction &amp; Forecasting</div>
+        <div class="mining-card-desc">LSTM time-series model forecasts city-level demand 7 days ahead. Gradient Boosting predicts delivery ETA ±4 minutes using live traffic, restaurant prep time, agent proximity, and weather signals from the warehouse.</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px">
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center">
+            <div style="font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--green)">±4.2m</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:3px">ETA Accuracy</div>
+          </div>
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center">
+            <div style="font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--blue)">94%</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:3px">Demand Forecast Acc.</div>
+          </div>
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center">
+            <div style="font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--violet)">7-day</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:3px">Forecast Horizon</div>
+          </div>
+          <div style="background:var(--bg-mid);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center">
+            <div style="font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--amber)">LSTM</div>
+            <div style="font-size:10px;color:var(--text-dim);margin-top:3px">Model Architecture</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════ 7. INSIGHTS ═══════════════════════════════════════ -->
+    <div class="section-label" id="insights">
+      <div class="section-label-icon bg-green" style="color:var(--green)">◎</div>
+      <div>
+        <div class="section-title">Business Insights &amp; Use Cases</div>
+        <div class="section-sub">How data mining outputs translate into Zomato product features</div>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="insights-grid">
+      <div class="card insight-card fade-in-1">
+        <span class="insight-tag" style="background:rgba(59,130,246,0.12);border-color:rgba(59,130,246,0.3);color:var(--blue)">ML · Collab Filter</span>
+        <div class="insight-header">
+          <div class="insight-icon bg-blue">🎯</div>
+          <div>
+            <div class="insight-title">Personalized Recommendations</div>
+            <div class="insight-subtitle">Collaborative + Content-Based Hybrid</div>
+          </div>
+        </div>
+        <div class="insight-desc">Analyzes 90-day order history, cuisine affinity, price band, and time-of-day patterns from the warehouse. Delivers ranked restaurant and dish suggestions per user, refreshed every 6 hours from the BI layer.</div>
+        <div class="insight-metrics">
+          <div class="insight-metric">
+            <div class="insight-metric-val c-green">+34%</div>
+            <div class="insight-metric-label">CTR Improvement</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val c-blue">₹420→₹560</div>
+            <div class="insight-metric-label">Avg Basket Size</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val" style="color:var(--violet)">89%</div>
+            <div class="insight-metric-label">Relevance Score</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card insight-card fade-in-2">
+        <span class="insight-tag" style="background:rgba(20,184,166,0.12);border-color:rgba(20,184,166,0.3);color:var(--teal)">Graph · Optimization</span>
+        <div class="insight-header">
+          <div class="insight-icon bg-teal">🗺️</div>
+          <div>
+            <div class="insight-title">Route Optimization</div>
+            <div class="insight-subtitle">Graph-Based Shortest Path + Batching</div>
+          </div>
+        </div>
+        <div class="insight-desc">Combines live GPS telemetry from Kafka with historical traffic patterns in the warehouse. Dijkstra's algorithm on a weighted city graph, batching nearby orders for agents. Prep time prediction reduces idle wait at restaurants.</div>
+        <div class="insight-metrics">
+          <div class="insight-metric">
+            <div class="insight-metric-val c-green">−8.4m</div>
+            <div class="insight-metric-label">Delivery Time</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val c-teal">23%</div>
+            <div class="insight-metric-label">Fuel Cost Saved</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val c-amber">91%</div>
+            <div class="insight-metric-label">On-Time Rate</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card insight-card fade-in-3">
+        <span class="insight-tag" style="background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.3);color:var(--amber)">Predictive Pricing</span>
+        <div class="insight-header">
+          <div class="insight-icon bg-amber">💰</div>
+          <div>
+            <div class="insight-title">Dynamic Pricing</div>
+            <div class="insight-subtitle">Demand Forecasting + Elasticity Model</div>
+          </div>
+        </div>
+        <div class="insight-desc">Surge pricing triggered by LSTM demand forecasts for peak hours, rain events, and local occasions. Price elasticity models per city-cuisine segment from warehouse data. Churn-risk users from the classifier receive proactive coupon interventions.</div>
+        <div class="insight-metrics">
+          <div class="insight-metric">
+            <div class="insight-metric-val c-green">₹4.2Cr</div>
+            <div class="insight-metric-label">Monthly Uplift</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val c-amber">−12%</div>
+            <div class="insight-metric-label">Churn Rate</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val" style="color:var(--orange)">2.1×</div>
+            <div class="insight-metric-label">Peak Revenue Mult.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card insight-card fade-in-4">
+        <span class="insight-tag" style="background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.3);color:var(--red)">Ranking · ML</span>
+        <div class="insight-header">
+          <div class="insight-icon bg-red">⭐</div>
+          <div>
+            <div class="insight-title">Restaurant Ranking</div>
+            <div class="insight-subtitle">Multi-Factor Personalized Score</div>
+          </div>
+        </div>
+        <div class="insight-desc">Combines rating velocity, order acceptance rate, delivery success, prep time consistency, and freshness score from the warehouse. Personalized per user using their cluster and cuisine history. SCD Type 2 tracks ranking changes over time.</div>
+        <div class="insight-metrics">
+          <div class="insight-metric">
+            <div class="insight-metric-val c-green">+18%</div>
+            <div class="insight-metric-label">Order Conversion</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val c-blue">+42%</div>
+            <div class="insight-metric-label">Smaller Rests. Reach</div>
+          </div>
+          <div class="insight-metric">
+            <div class="insight-metric-val c-red">4.3★</div>
+            <div class="insight-metric-label">Avg Platform Rating</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="margin-top:52px;padding:20px 0;border-top:1px solid var(--border);text-align:center;font-size:11px;color:var(--text-dim)">
+      Zomato Data Warehouse Dashboard · Data Warehousing &amp; Data Mining Case Study · Academic Visualization
+    </div>
+
+  </div><!-- /content -->
+</main>
+
+<script>
+/* ── Active nav on scroll ─────────────────────────────────── */
+const sections = ['overview','pipeline','sources','etl','schema','mining','insights'];
+const navItems = document.querySelectorAll('.nav-item');
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      navItems.forEach(n => {
+        n.classList.toggle('active', n.getAttribute('href') === '#' + id);
+      });
+    }
+  });
+}, { threshold: 0.3 });
+
+sections.forEach(id => {
+  const el = document.getElementById(id);
+  if (el) observer.observe(el);
+});
+
+/* ── Draw Star Schema Lines ───────────────────────────────── */
+function drawStarLines() {
+  const svg = document.getElementById('starSvg');
+  const wrapper = document.querySelector('.star-wrapper');
+  const center = document.getElementById('fact-center');
+  const dims = [
+    document.getElementById('dim-time'),
+    document.getElementById('dim-rest'),
+    document.getElementById('dim-del'),
+    document.getElementById('dim-user')
+  ];
+
+  if (!svg || !wrapper || !center) return;
+
+  svg.innerHTML = `<defs>
+    <marker id="ah" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+      <path d="M0,0 L6,3 L0,6 Z" fill="rgba(255,255,255,0.18)" />
+    </marker>
+  </defs>`;
+
+  const wRect = wrapper.getBoundingClientRect();
+  const cRect = center.getBoundingClientRect();
+  const cx = cRect.left - wRect.left + cRect.width / 2;
+  const cy = cRect.top - wRect.top + cRect.height / 2;
+
+  dims.forEach((dim, i) => {
+    if (!dim) return;
+    const dRect = dim.getBoundingClientRect();
+    const dx = dRect.left - wRect.left + dRect.width / 2;
+    const dy = dRect.top - wRect.top + dRect.height / 2;
+
+    const colors = ['rgba(59,130,246,0.35)','rgba(249,115,22,0.35)','rgba(20,184,166,0.35)','rgba(139,92,246,0.35)'];
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+    line.setAttribute('x2', dx); line.setAttribute('y2', dy);
+    line.setAttribute('stroke', colors[i]);
+    line.setAttribute('stroke-width', '1.5');
+    line.setAttribute('stroke-dasharray', '6 4');
+    line.setAttribute('marker-end', 'url(#ah)');
+    svg.appendChild(line);
+  });
+}
+
+// Draw on load and resize
+window.addEventListener('load', () => { setTimeout(drawStarLines, 100); });
+window.addEventListener('resize', drawStarLines);
+
+/* ── Animate progress bars on scroll ─────────────────────── */
+const barObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const bars = e.target.querySelectorAll('.progress-fill');
+      bars.forEach(b => {
+        const target = b.style.width;
+        b.style.width = '0%';
+        requestAnimationFrame(() => {
+          setTimeout(() => { b.style.width = target; }, 50);
+        });
+      });
+    }
+  });
+}, { threshold: 0.3 });
+
+document.querySelectorAll('.mining-card').forEach(c => barObserver.observe(c));
+
+/* ── Pipeline step click highlight ───────────────────────── */
+document.querySelectorAll('.pipeline-step').forEach(step => {
+  step.addEventListener('click', () => {
+    document.querySelectorAll('.pipeline-step').forEach(s => s.classList.remove('active-step'));
+    step.classList.add('active-step');
+  });
+});
+
+/* ── Chip filter toggle ───────────────────────────────────── */
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    chip.classList.toggle('active');
+  });
+});
+</script>
+</body>
+</html>
